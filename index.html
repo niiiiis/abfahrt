@@ -15,6 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--page:#1d2127;--pink:#f2f2f2;--pmute:#9aa3ad;--scr1:#f1f6fc;--scr2:#dfe9f5;--ink:#1c2b3d;--rule:#b8c7d9;--yel:#f0d722;--red:#d6332b;--grn:#13804a;--bus:#a5027d;--tram:#be1414;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--page:#d8d5ce;--pink:#1c1c1c;--pmute:#5c5c5c;color-scheme:light}}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--page);color:var(--pink)}
 body{font:18px/1.25 "Source Sans 3",-apple-system,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;
@@ -94,6 +95,7 @@ input[type=number]{width:76px}
 <header>
   <div class="tools">
     <button id="openSet">Stops</button>
+    <button id="wake" aria-pressed="false" hidden>Keep screen on</button>
   </div>
   <div id="clock">--:--</div>
 </header>
@@ -123,7 +125,7 @@ input[type=number]{width:76px}
 
 <script>
 {
-const VERSION='v7';
+const VERSION='v6';
 const API=['https://v6.bvg.transport.rest','https://v6.vbb.transport.rest'];
 const KEY='abfahrt.v1';
 const DEMO=location.hash==='#demo';
@@ -245,7 +247,7 @@ setInterval(()=>{
   if(now-started>12*3600e3&&!$('#set').open&&!document.hidden)location.reload();
   render();
 },1000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();if(cfg.wake)wake(true)}});
 addEventListener('online',refresh);
 /* ---- self-update: reload when a newer index.html is on the server ---- */
 async function checkUpdate(){
@@ -258,6 +260,16 @@ async function checkUpdate(){
 setInterval(checkUpdate,15*60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 setTimeout(checkUpdate,5000);
+
+/* ---- wake lock ---- */
+let lock=null;
+async function wake(on){
+  cfg.wake=on;save();
+  if(on){try{if(!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}catch(e){}}
+  else if(lock){try{await lock.release()}catch(e){}lock=null}
+  $('#wake').setAttribute('aria-pressed',String(on));
+}
+if('wakeLock' in navigator){$('#wake').hidden=false;$('#wake').onclick=()=>wake(!cfg.wake);if(cfg.wake)wake(true)}
 
 /* ---- settings ---- */
 const dlg=$('#set');let found=[];
